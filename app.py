@@ -48,11 +48,25 @@ def add_post_for_user(username, post):
 
 # Function to delete a user
 def delete_user(username):
-    pass
+    conn.execute("DELETE FROM users WHERE json_extract(data, '$.username') = ?", (username,))
+
+    return True
 
 # Function to delete a specific post for a user, post_index is the array index of the post
 def delete_post_from_user(username, post_index):
-    pass
+    # Build the JSON path dynamically in Python
+    post_path = f"$.posts[{post_index}]"
+
+    # Use UPDATE and json_remove() to remove just that element from the array
+    conn.execute(
+        """
+        UPDATE users 
+        SET data = json_remove(data, ?) 
+        WHERE json_extract(data, '$.username') = ?
+        """,
+        (post_path, username)
+    )
+    return True
 
 # Function to search posts by a keyword and return users with the provided keyword in
 # any of their posts.
@@ -62,7 +76,15 @@ def delete_post_from_user(username, post_index):
 #   [ {"username": "alice", "posts": ["Hello world!", "SQLite is great!", "Storing Python dicts as text!"]},
 #     {"username": "bob", "posts": ["My first post", "Learning SQL today"]} ]
 def search_posts_by_keyword(keyword):
-    pass
+    cursor = conn.execute(
+        """
+        SELECT DISTINCT users.data 
+        FROM users, json_each(users.data, '$.posts') AS posts 
+        WHERE posts.value LIKE ?
+        """,
+        (f"%{keyword}%",)
+    )
+    return [json.loads(row[0]) for row in cursor.fetchall()]
 
 # CLI Functionality
 def main():
